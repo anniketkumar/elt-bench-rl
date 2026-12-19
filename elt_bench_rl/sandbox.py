@@ -30,8 +30,11 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAX_OUTPUT = 128 * 1024
 TIMEOUT_EXIT_CODE = 124
 
-# Hosts that serve the ELT-Bench ground truth. Docker sandboxes resolve them to a
-# dead address so the agent cannot download the answers. GitHub stays reachable:
+# Hosts that serve the ELT-Bench ground truth. Docker sandboxes map them to dead
+# addresses (IPv4 and IPv6) in /etc/hosts so the answers cannot be downloaded by
+# accident. The agent runs as root and could undo this, so it is a guard rail,
+# not a firewall; for strict egress control run the sandbox on a network that only
+# reaches the sources, Airbyte and the warehouse. GitHub stays reachable:
 # `terraform init` fetches the Airbyte provider from GitHub releases.
 GROUND_TRUTH_HOSTS = (
     "huggingface.co",
@@ -198,8 +201,6 @@ class DockerSandbox:
             cmd += ["--cpus", str(cpus)]
         if memory:
             cmd += ["--memory", memory]
-        for host in block_hosts:
-            cmd += ["--add-host", f"{host}:0.0.0.0"]
         cmd += [image, "sleep", "infinity"]
         await _docker(cmd, timeout=120)
         sandbox = cls(name, workspace)
@@ -207,6 +208,13 @@ class DockerSandbox:
             for net in networks[1:]:
                 await _docker(["docker", "network", "connect", net, name], timeout=60)
             await sandbox.run_command(f"mkdir -p {shlex.quote(workspace)}", workdir="/")
+            if block_hosts:
+                # Written after start: `--add-host` drops IPv6 entries when the daemon has
+                # IPv6 disabled, and the name would then still resolve over IPv6.
+                lines = "".join(f"0.0.0.0 {h}\n:: {h}\n" for h in block_hosts)
+                res = await sandbox.run_command(f"printf {shlex.quote(lines)} >> /etc/hosts", workdir="/")
+                if res.exit_code != 0:
+                    raise RuntimeError(f"Could not update /etc/hosts in {name}: {res.stderr}")
         except Exception:
             await sandbox.cleanup()
             raise

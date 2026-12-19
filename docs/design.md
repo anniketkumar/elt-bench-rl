@@ -72,7 +72,7 @@ Penalties: -0.1 for a turn whose tool calls cannot be parsed (the episode contin
 
 | Loophole | Defence |
 | --- | --- |
-| Read the ground truth | it is never in the sandbox; sandboxes cannot resolve the Hugging Face hosts that serve it; per-rollout warehouse users cannot read other databases |
+| Read the ground truth | it is never in the sandbox; sandboxes map the Hugging Face hosts that serve it to dead addresses; per-rollout warehouse users cannot read other databases |
 | Create model tables by hand | models are dropped and rebuilt from the agent's dbt project by the grader |
 | Hard-code values in a dbt model | the model's SQL must reference a source or model, and its output must change when the sources change |
 | Redirect dbt with a custom profile | the rebuild uses the grader's profile |
@@ -89,7 +89,8 @@ this unlikely for ELT-Bench's entity-level models). A model could still special-
 perturbed data, for example by comparing source row counts with numbers it saw during the
 episode and returning literals only when they match; that takes deliberate logic that is
 harder to write than the model itself, so we treat it as low risk. `LocalSandbox`, used for tests, is not a security
-boundary; training uses `DockerSandbox`.
+boundary; training uses `DockerSandbox`. The host blocking inside it is a guard rail, since the
+agent runs as root; strict egress control belongs at the Docker network level.
 
 ## 5. Efficiency
 

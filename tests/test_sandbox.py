@@ -61,8 +61,10 @@ async def test_docker_sandbox(tmp_path):
     sandbox = await DockerSandbox.create(DOCKER_IMAGE, networks=None)
     try:
         await _exercise(sandbox, tmp_path)
-        # Ground-truth hosts resolve to a dead address inside the container.
-        res = await sandbox.run_command("getent hosts huggingface.co")
-        assert "0.0.0.0" in res.stdout
+        # Ground-truth hosts resolve only to dead addresses inside the container,
+        # over IPv4 and IPv6.
+        res = await sandbox.run_command("getent ahosts huggingface.co; getent hosts huggingface.co")
+        addresses = {line.split()[0] for line in res.stdout.splitlines() if line.strip()}
+        assert addresses and addresses <= {"0.0.0.0", "::"}, res.stdout
     finally:
         await sandbox.cleanup()
