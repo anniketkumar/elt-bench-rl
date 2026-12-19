@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# dbt
+target/
+dbt_packages/
+logs/
+
+# local runs and credentials
+runs/
+*.duckdb
+*.duckdb.wal
+*_credential.json
+*.env

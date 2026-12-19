@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "elt-bench-rl"
+version = "0.1.0"
+description = "Tinker RLVR recipe for ELT-Bench: train LLM agents to build end-to-end ELT pipelines, rewarded by executing them against the warehouse."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Aniket Kumar" }]
+dependencies = [
+    "tinker-cookbook>=0.8.4",
+    "pandas>=2.1",
+    "numpy",
+    "pyyaml",
+    "requests",
+    "chz",
+    "duckdb>=1.1",
+    "dbt-core>=1.8",
+    "dbt-duckdb>=1.8",
+]
+
+[project.optional-dependencies]
+snowflake = ["snowflake-connector-python>=3.6", "dbt-snowflake>=1.8"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["elt_bench_rl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "snowflake: needs Snowflake credentials (ELTRL_SNOWFLAKE_CREDENTIAL)",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["elt_bench_rl"]
+known-local-folder = ["conftest"]
