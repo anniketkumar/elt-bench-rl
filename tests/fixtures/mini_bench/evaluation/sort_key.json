@@ -1,0 +1,10 @@
+{
+  "shop": {
+    "customer_summary": [
+      "customer_id"
+    ],
+    "city_stats": [
+      "city"
+    ]
+  }
+}

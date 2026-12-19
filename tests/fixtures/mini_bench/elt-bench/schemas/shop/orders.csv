@@ -1,0 +1,6 @@
+column_name,column_description
+order_id,unique id of the order
+customer_id,id of the customer who placed the order
+order_date,date of the order
+amount,order amount in USD
+status,"order status: completed, returned or cancelled"

@@ -1,0 +1,11 @@
+flat_files:
+- format: csv
+  path: sources/customers.csv
+  sync_mode: full_refresh_append
+  table: customers
+- format: csv
+  path: sources/orders.csv
+  sync_mode: full_refresh_append
+  table: orders
+duckdb:
+  config: {}

@@ -1,0 +1,6 @@
+city,num_customers,avg_completed_amount,top_customer_id
+Champaign,7,122.33,1
+Chicago,12,114.88,24
+Peoria,8,147.65,32
+Springfield,7,121.99,23
+Urbana,6,165.05,34
