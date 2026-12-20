@@ -69,6 +69,9 @@ class ELTEnvConfig:
     airbyte_credential: str | None = None
     # Airbyte API as seen from the trainer (the task config holds the in-network URL).
     airbyte_api_url: str = "http://localhost:8000/api/public/v1"
+    # Airbyte server URL written into the agent's config.yaml. None keeps the task's own
+    # (http://airbyte-abctl-control-plane:80/...); set it to point the agent at a proxy.
+    airbyte_agent_url: str | None = None
     verify_airbyte: bool = True
 
     max_turns: int = 80
@@ -150,7 +153,7 @@ class ELTEnvConfig:
 # ---------------------------------------------------------------------------
 
 
-def _fill_airbyte(config: dict, creds: dict | None) -> dict:
+def _fill_airbyte(config: dict, creds: dict | None, server_url: str | None = None) -> dict:
     """Fill in the Airbyte login, as ELT-Bench's setup/write_config.py does."""
     if not creds or "Airbyte" not in config:
         return config
@@ -158,6 +161,8 @@ def _fill_airbyte(config: dict, creds: dict | None) -> dict:
     for key in ("username", "password", "workspace_id"):
         if key in creds:
             airbyte[key] = creds[key]
+    if server_url:
+        airbyte["server_url"] = server_url
     if "custom_api" in config and "api_definition_id" in creds:
         airbyte["custom_api_definition_id"] = creds["api_definition_id"]
     config = dict(config)
@@ -184,7 +189,7 @@ def build_project_base(
     if cfg.mode == "transform_only":
         config = {destination.name: config[destination.name]}
     else:
-        config = _fill_airbyte(config, cfg.airbyte_credentials())
+        config = _fill_airbyte(config, cfg.airbyte_credentials(), cfg.airbyte_agent_url)
         # Local sources and any other task files (ELT-Bench tasks have none).
         for item in task.task_dir.iterdir():
             if item.name not in ("config.yaml", "data_model.yaml"):

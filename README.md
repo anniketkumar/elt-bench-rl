@@ -98,6 +98,35 @@ Each rollout gets a fresh Snowflake database, role and user; the agent's `config
 at them, and they are dropped after grading together with the Airbyte resources the
 rollout created. The transcript and the grade report are written to `runs/rollouts/`.
 
+### Airbyte 2.x
+
+ELT-Bench targets Airbyte 1.5.1, and everything that talks to Airbyte (its setup script, the
+Terraform provider pinned in `main.tf`, `check_job_status.py`, and this repo's grader) logs in
+with a username and password. Current `abctl` releases install Airbyte 2.x, which accepts only
+bearer tokens. Rather than patching each client, run `scripts/airbyte_proxy.py` in front of
+Airbyte: it accepts the same requests, swaps the login for a token it gets (and refreshes)
+from the instance's client credentials, and answers the config API's `workspaces/list`, which
+2.x refuses, from the public API.
+
+```bash
+K="docker exec airbyte-abctl-control-plane kubectl --kubeconfig=/etc/kubernetes/admin.conf -n airbyte-abctl"
+secret() { $K get secret airbyte-auth-secrets -o jsonpath="{.data.$1}" | base64 -d; }
+docker run -d --name airbyte-proxy --restart unless-stopped --network kind -p 8006:8080 \
+  -e AIRBYTE_CLIENT_ID="$(secret instance-admin-client-id)" \
+  -e AIRBYTE_CLIENT_SECRET="$(secret instance-admin-client-secret)" \
+  -v "$PWD/scripts/airbyte_proxy.py:/proxy.py:ro" python:3.12-alpine python -u /proxy.py
+```
+
+Then use `http://localhost:8006` wherever the host talks to Airbyte
+(`AIRBYTE_URL=http://localhost:8006 python setup/setup_airbyte.py` in ELT-Bench), and point
+the agent and the grader at the proxy:
+
+```bash
+python scripts/rollout_one.py ... \
+  env.airbyte_api_url=http://localhost:8006/api/public/v1 \
+  env.airbyte_agent_url=http://airbyte-proxy:8080/api/public/v1/
+```
+
 ## 3. Training
 
 ```bash
@@ -215,7 +244,7 @@ elt_bench_rl/
   tasks.py          loading ELT-Bench tasks
   train.py          Tinker training entry point
   destinations/     base.py, snowflake.py, duckdb.py
-scripts/rollout_one.py
+scripts/rollout_one.py, airbyte_proxy.py
 tests/              unit, grader and end-to-end tests; fixtures/mini_bench
 docs/design.md
 ```
