@@ -37,7 +37,7 @@ class RolloutConfig:
     gt_root: str
     task: str
     env: ELTEnvConfig = chz.field(default_factory=ELTEnvConfig)
-    model_name: str = "Qwen/Qwen3-30B-A3B-Instruct-2507"
+    model_name: str = "Qwen/Qwen3.6-35B-A3B"
     model_path: str | None = None  # a tinker:// checkpoint, to roll out a trained policy
     renderer_name: str | None = None
     max_tokens: int = 4096

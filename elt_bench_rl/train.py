@@ -39,7 +39,7 @@ class CLIConfig:
     env: ELTEnvConfig = chz.field(default_factory=ELTEnvConfig)
 
     # Model
-    model_name: str = "Qwen/Qwen3-30B-A3B-Instruct-2507"
+    model_name: str = "Qwen/Qwen3.6-35B-A3B"
     lora_rank: int = 32
     renderer_name: str | None = None
     load_checkpoint_path: str | None = None
