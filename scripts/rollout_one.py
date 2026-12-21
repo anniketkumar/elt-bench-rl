@@ -40,7 +40,7 @@ class RolloutConfig:
     model_name: str = "Qwen/Qwen3.6-35B-A3B"
     model_path: str | None = None  # a tinker:// checkpoint, to roll out a trained policy
     renderer_name: str | None = None
-    max_tokens: int = 4096
+    max_tokens: int = 16384  # reasoning models think at length before a tool call
     temperature: float = 1.0
     base_url: str | None = None
     out_dir: str = "runs/rollouts"

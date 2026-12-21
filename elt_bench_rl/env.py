@@ -78,7 +78,7 @@ class ELTEnvConfig:
     command_timeout: int = 600
     max_output_chars: int = 12000
     max_trajectory_tokens: int = 64 * 1024
-    max_generation_tokens: int | None = 4096
+    max_generation_tokens: int | None = 16384
     context_overflow_reward: float = -0.1
     failed_parse_reward: float = -0.1
 

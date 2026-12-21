@@ -48,7 +48,7 @@ class CLIConfig:
     group_size: int = 4
     groups_per_batch: int = 4
     learning_rate: float = 1e-5
-    max_tokens: int = 4096
+    max_tokens: int = 16384  # reasoning models think at length before a tool call
     temperature: float = 1.0
     kl_penalty_coef: float = 0.0
     num_substeps: int = 1
