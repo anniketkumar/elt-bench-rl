@@ -167,3 +167,18 @@ async def test_transform_only_mode(shop_task, tmp_path):
     finally:
         await dest.teardown(ns)
         await sandbox.cleanup()
+
+
+class _AirbyteDown:
+    async def synced_streams(self, database: str) -> set[str]:
+        raise TimeoutError("Airbyte did not answer")
+
+
+async def test_airbyte_outage_fails_loads_closed_but_still_grades_models(rollout):
+    task, dest, ns, sandbox = rollout
+    await build(sandbox, task, ns, reference_models())
+    report = await Grader(task, dest, ns, sandbox, GradingConfig(seed=0), airbyte=_AirbyteDown()).grade()
+    assert report.error is None, report.error
+    assert report.airbyte_error and report.metrics()["airbyte_check_error"] == 1.0
+    assert report.load_frac == 0.0  # no job history, no load credit
+    assert report.model_frac == 1.0 and report.reward > 0

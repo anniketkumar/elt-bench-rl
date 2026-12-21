@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,7 +27,9 @@ class AirbyteSettings:
     username: str
     password: str
     workspace_id: str
-    timeout: float = 30.0
+    # Airbyte's API can take minutes to answer while syncs are running on a small machine.
+    timeout: float = 120.0
+    attempts: int = 3
 
 
 class AirbyteVerifier:
@@ -35,15 +38,24 @@ class AirbyteVerifier:
 
     def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         url = f"{self.s.api_url.rstrip('/')}/{path.lstrip('/')}"
-        r = requests.get(
-            url,
-            params=params,
-            auth=(self.s.username, self.s.password),
-            headers={"accept": "application/json"},
-            timeout=self.s.timeout,
-        )
-        r.raise_for_status()
-        return r.json()
+        for attempt in range(1, self.s.attempts + 1):
+            try:
+                r = requests.get(
+                    url,
+                    params=params,
+                    auth=(self.s.username, self.s.password),
+                    headers={"accept": "application/json"},
+                    timeout=self.s.timeout,
+                )
+                if r.status_code < 500 or attempt == self.s.attempts:
+                    r.raise_for_status()
+                    return r.json()
+            except (requests.ConnectionError, requests.Timeout):
+                if attempt == self.s.attempts:
+                    raise
+            logger.warning("Airbyte %s: attempt %d of %d failed, retrying", path, attempt, self.s.attempts)
+            time.sleep(5 * attempt)
+        raise AssertionError("unreachable")
 
     def _list(self, path: str, params: dict[str, Any]) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []

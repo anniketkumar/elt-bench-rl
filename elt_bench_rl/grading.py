@@ -130,6 +130,7 @@ class GradeReport:
     reward: float = 0.0
     seconds: float = 0.0
     error: str | None = None
+    airbyte_error: str | None = None  # job history unavailable: no load credited
 
     @property
     def any_hardcoded(self) -> bool:
@@ -148,6 +149,7 @@ class GradeReport:
             "hardcoded_models": float(sum(m.hardcoded for m in self.models)),
             "perturbation_checked": float(self.perturbation_checked),
             "grading_error": float(self.error is not None),
+            "airbyte_check_error": float(self.airbyte_error is not None),
             "grading_seconds": self.seconds,
             **{f"milestone/{k}": v for k, v in self.milestones.items()},
         }
@@ -172,6 +174,7 @@ class Grader:
         self.sandbox = sandbox
         self.config = config
         self.airbyte = airbyte
+        self.airbyte_error: str | None = None
         self.rng = random.Random(config.seed)
 
     # ------------------------------------------------------------------ public
@@ -193,6 +196,7 @@ class Grader:
     async def _grade(self, report: GradeReport) -> None:
         if self.config.mode == "full":
             report.loads = await self._check_loads()
+            report.airbyte_error = self.airbyte_error
 
         project = await self._find_dbt_project()
         report.dbt_project = project
@@ -229,7 +233,15 @@ class Grader:
 
     async def _check_loads(self) -> list[TableLoadResult]:
         relations = await self.dest.relations(self.ns)
-        synced = await self.airbyte.synced_streams(self.ns.database) if self.airbyte else None
+        synced: set[str] | None = None
+        if self.airbyte is not None:
+            try:
+                synced = await self.airbyte.synced_streams(self.ns.database)
+            except Exception as e:
+                # Without Airbyte's job history no load can be credited (we fail closed),
+                # but the models are still graded.
+                logger.warning("Airbyte check for %s failed: %s", self.ns.database, e)
+                self.airbyte_error = f"{type(e).__name__}: {e}"
         results = []
         for table, expected in self.task.source_tables.items():
             r = TableLoadResult(table=table, expected_rows=int(expected))
