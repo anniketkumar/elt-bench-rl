@@ -64,7 +64,9 @@ AIRBYTE_CHECKS = [
     (
         "tools in the sandbox",
         "bash",
-        {"command": "ls && terraform version | head -1 && dbt --version | head -3"},
+        {
+            "command": "ls && terraform version | head -1 && dbt --version > /tmp/dbt-version 2>&1; head -3 /tmp/dbt-version"
+        },
         "Terraform",
     ),
     ("Airbyte from the sandbox", "bash", {"command": AIRBYTE_CHECK}, " 200"),
@@ -87,7 +89,7 @@ def _passed(tool: str, output: str, expect: str) -> bool:
         except ValueError:
             return False
         return result.get("exit_code") == 0 and expect in result.get("stdout", "")
-    return '"error"' not in output and expect in output
+    return '"error"' not in output and expect.lower() in output.lower()  # Snowflake upper-cases names
 
 
 async def run(cfg: SmokeConfig) -> int:
