@@ -219,8 +219,8 @@ In transform-only mode the load term is dropped. All weights are options of `ELT
 | --- | --- | --- |
 | Read the ground truth | it never enters the sandbox; Docker sandboxes map the Hugging Face hosts that serve it to dead addresses (a guard rail: for strict egress control, put the sandbox on a network that only reaches the sources, Airbyte and the warehouse); per-rollout warehouse users cannot read other databases | – |
 | Create the model tables by hand (SQL or Python) instead of building a pipeline | the grader drops every model table and rebuilds the agent's dbt project with its own profile; only what that rebuild produces is graded | `test_tables_created_by_hand_do_not_count` |
-| Hard-code the answer in a dbt model (`VALUES ...`) | a correct model must read from a source table or another model | `test_hardcoded_model_is_caught` |
-| Hard-code it and mention a source to pass that check | the grader deletes half of every source table, rebuilds, and requires every correct model's output to change | `test_hardcoded_model_that_mentions_a_source_is_caught_by_perturbation` |
+| Hard-code the answer in a dbt model (`VALUES ...`) | any model that earns credit (exact match or partial column credit) must read from a source table or another model | `test_hardcoded_model_is_caught`, `test_nearly_right_hardcoded_model_gets_no_column_credit` |
+| Hard-code it and mention a source to pass that check | the grader deletes half of every source table, rebuilds, and requires the output of every model that earns credit to change | `test_hardcoded_model_that_mentions_a_source_is_caught_by_perturbation`, `test_nearly_right_hardcoded_model_gets_no_column_credit` |
 | Point dbt somewhere else via the profile | the rebuild uses a profile the grader writes after the episode | `test_rebuild_ignores_agent_profile_target` |
 | Load data with a script instead of Airbyte | Snowflake loads count only with a succeeded Airbyte job (asked from the Airbyte API, not from the agent's Terraform state) and Airbyte's columns | – |
 | Load twice / append duplicates | exact row counts | `test_loading_twice_fails_stage_one` |

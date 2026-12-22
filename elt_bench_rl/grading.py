@@ -16,10 +16,12 @@ Order of operations
 3. Stage 2 (transform): each model is compared with the ground truth using the
    benchmark's comparator (unique-key sort, typed numeric comparison, extra
    columns allowed).
-4. Anti-hard-coding checks on models that match: the model's SQL must read
-   from a source table, and (with probability ``perturbation_prob``) the
-   grader deletes half the rows of every source table, rebuilds once more and
-   requires the model's output to change.
+4. Anti-hard-coding checks on every model that earns credit (an exact match
+   or at least one matching column): the model's SQL must read from a source
+   table, and (with probability ``perturbation_prob``) the grader deletes half
+   the rows of every source table, rebuilds once more and requires the model's
+   output to change. Checking only exact matches would leave hard-coded,
+   nearly right models collecting partial column credit.
 5. Reward: see :class:`RewardWeights`.
 """
 
@@ -110,6 +112,11 @@ class ModelResult:
         if self.comparison is None or self.hardcoded:
             return 0.0
         return self.comparison.column_score
+
+    @property
+    def earns_credit(self) -> bool:
+        """Would this model add to the reward? Such models get the anti-hard-coding checks."""
+        return self.column_score > 0
 
 
 @dataclass
@@ -225,7 +232,7 @@ class Grader:
             result.comparison = compare_tables(gold, out, self.task.sort_keys.get(name, []))
             if project:
                 result.references_sources = self._references_sources(model_sql.get(name.lower(), ""), name)
-                if result.comparison.match and not result.references_sources:
+                if result.earns_credit and not result.references_sources:
                     result.hardcoded = True
 
         await self._perturbation_check(report, project, outputs)
@@ -350,14 +357,14 @@ class Grader:
     async def _perturbation_check(
         self, report: GradeReport, project: str | None, outputs: dict[str, pd.DataFrame]
     ) -> None:
-        """Delete half of every source table, rebuild, and require correct models to change.
+        """Delete half of every source table, rebuild, and require credited models to change.
 
         A model whose output is identical on different inputs was not computed from
         them. This step is destructive, so it runs last; the namespace is dropped
         after grading anyway.
         """
-        matched = [m for m in report.models if m.comparison and m.comparison.match and not m.hardcoded]
-        if not (matched and project and self.config.rebuild_models and report.dbt_run_ok):
+        checked = [m for m in report.models if m.earns_credit]
+        if not (checked and project and self.config.rebuild_models and report.dbt_run_ok):
             return
         if self.rng.random() >= self.config.perturbation_prob:
             return
@@ -372,7 +379,7 @@ class Grader:
             return
         report.perturbation_checked = True
         relations = await self.dest.relations(self.ns)
-        for m in matched:
+        for m in checked:
             if m.model.lower() not in relations:
                 continue
             after = await self.dest.fetch(self.ns, m.model)

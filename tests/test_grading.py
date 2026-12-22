@@ -142,6 +142,37 @@ async def test_hardcoded_model_that_mentions_a_source_is_caught_by_perturbation(
     assert city.hardcoded and not city.correct
 
 
+@pytest.mark.parametrize("mentions_source", [False, True], ids=["literals", "literals_plus_source"])
+async def test_nearly_right_hardcoded_model_gets_no_column_credit(rollout, mentions_source):
+    """Literals with one column wrong do not match exactly, but would still earn partial
+    column credit; the anti-hard-coding checks must cover them too."""
+    task, dest, ns, sandbox = rollout
+    gold = pd.read_csv(task.gold_path("customer_summary"), dtype=str)
+    gold["total_spent"] = "0"  # one wrong column, so this is not an exact match
+    rows = ", ".join(
+        "(" + ", ".join("NULL" if pd.isna(v) else f"'{v}'" for v in row) + ")"
+        for row in gold.itertuples(index=False)
+    )
+    cols = ", ".join(gold.columns)
+    sql = f"SELECT t.* FROM (VALUES {rows}) AS t({cols})"
+    if mentions_source:
+        sql += " WHERE EXISTS (SELECT 1 FROM shop.orders LIMIT 1)"
+    models = reference_models()
+    models["customer_summary"] = sql
+    await build(sandbox, task, ns, models)
+    report = await grade(task, dest, ns, sandbox)
+    summary = next(m for m in report.models if m.model == "customer_summary")
+    assert not summary.comparison.match and summary.comparison.column_score > 0.5
+    assert summary.hardcoded and summary.column_score == 0.0
+    if mentions_source:
+        assert summary.references_sources and summary.data_dependent is False
+    else:
+        assert summary.references_sources is False
+    city = next(m for m in report.models if m.model == "city_stats")
+    assert city.correct and not city.hardcoded  # the honest model is unaffected
+    assert report.column_frac == pytest.approx(0.5)
+
+
 async def test_rebuild_ignores_agent_profile_target(rollout):
     """The grader rebuilds with its own profile, so the models land where it grades."""
     task, dest, ns, sandbox = rollout

@@ -37,8 +37,9 @@ Verification is by execution only. After the episode the grader:
 2. drops every table or view named like a target model, writes its own dbt profile pointing
    at the rollout's namespace, and runs the agent's dbt project;
 3. compares each model the rebuild produced with the ground truth;
-4. for correct models, checks the SQL reads from a source or another model, then deletes
-   half of every source table, rebuilds again and requires the model's output to change.
+4. for every model that earns credit (an exact match, or partial column credit), checks the
+   SQL reads from a source or another model, then deletes half of every source table, rebuilds
+   again and requires the model's output to change.
 
 ## 3. Reward
 
